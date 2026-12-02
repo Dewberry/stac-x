@@ -92,9 +92,9 @@ Give the location that proxies the app more room:
 ```nginx
 location /stac {
     # ...the proxy_pass and headers already there...
-    proxy_buffer_size       16k;
-    proxy_buffers           8 16k;
-    proxy_busy_buffers_size 32k;
+    proxy_buffer_size       128k;
+    proxy_buffers           4 256k;
+    proxy_busy_buffers_size 256k;
 }
 ```
 
