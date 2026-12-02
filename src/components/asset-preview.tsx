@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * An image asset inline, with an honest fallback: the assets live in a
- * private bucket, so the image fails when the server has no credentials or
- * when the catalog points at a file that was never uploaded. Either way it
- * reads as a missing preview, not as a broken page.
+ * private bucket, so the image fails when the server has no credentials,
+ * when the catalog points at a file that was never uploaded, or when the
+ * proxy in front drops the redirect to S3. An img element can't tell these
+ * apart, so the message doesn't guess: it reads as a missing preview, not as
+ * a broken page, and doesn't blame the bucket for what may be the server.
  */
 export function Thumbnail({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -20,7 +22,7 @@ export function Thumbnail({ src, alt }: { src: string; alt: string }) {
   if (failed) {
     return (
       <div className="sx-thumb-missing">
-        {"Preview unavailable. The file isn't at this path in the bucket, or the server can't read it."}
+        {"Preview unavailable. The image couldn't be loaded. Reloading the page may help."}
       </div>
     );
   }
