@@ -77,6 +77,29 @@ lives (`https://ffrd.cloud.dewberryanalytics.com/stac`).
 - To build for another path, set `NEXT_PUBLIC_BASE_PATH` as a build arg.
   Leave it out and the app answers at `/`.
 
+## Proxy header buffers
+
+A download or an inline image is a redirect to a presigned S3 URL. With
+sign-in on, that response also refreshes the session cookie, and the two
+headers together run past 4 KB, which is nginx's default buffer for the
+headers an upstream sends. nginx then answers 502 itself, every Download
+fails and every image reads "Preview unavailable", while pages and previews
+keep working. Its error log says `upstream sent too big header while reading
+response header from upstream`.
+
+Give the location that proxies the app more room:
+
+```nginx
+location /stac {
+    # ...the proxy_pass and headers already there...
+    proxy_buffer_size       16k;
+    proxy_buffers           8 16k;
+    proxy_busy_buffers_size 32k;
+}
+```
+
+Other proxies have the same limit under other names.
+
 ## AWS permissions
 
 The server's credentials need:
