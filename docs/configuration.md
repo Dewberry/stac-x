@@ -56,9 +56,22 @@ Naming a versioned file in the variable still works, and pins the
 environment to that file until the variable changes. That's the thing to
 avoid: every new catalog then waits on someone who can redeploy.
 
-`catalog.json` has to be a whole catalog, with its own `child` links. Its
-relative links are resolved against where it sits, so a copy of
-`catalog-v2.json` saved as `catalog.json` in the same folder reads the same.
+`catalog.json` can take either of two shapes:
+
+- **The whole catalog**, with its own `child` links to the collections. Its
+  relative links are resolved against where it sits, so a copy of
+  `catalog-v2.json` saved as `catalog.json` in the same folder reads the same.
+- **A pointer**: a catalog whose one `child` link names the current versioned
+  catalog (`catalog-v2.json`) and nothing else. The app starts from the
+  catalog it names, so the collections show at the top level, the same as if
+  the variable named the versioned file. Switching is then a change to that
+  one href.
+
+A pointer is only passed over when it has exactly one `child` link, that
+child is a Catalog, and it has no items of its own. A catalog with two
+children, or one whose only child is a Collection, is read as it stands.
+Links of any other kind, `latest-version` included, don't lead the app to
+the collections; only `child` links do.
 
 [Catalog format](catalog-format.md) says what the files behind a source have
 to look like.
