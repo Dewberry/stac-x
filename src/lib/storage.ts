@@ -121,9 +121,23 @@ export const isJsonSource = (uri: string) => /\.json$/i.test(uri);
 /* ------------------------------------------------------------------ list */
 
 /**
+ * A folder's catalog.json is the catalog it's on now, and the versioned
+ * files beside it (catalog-v1.json, catalog-v2.json) are the ones it has
+ * been. With a catalog.json there, only it is read, so the generator can
+ * keep every version in the folder and switch by overwriting one file.
+ * A folder with versioned names alone still has all of them read.
+ */
+function currentCatalogs(uris: string[]): string[] {
+  const folder = (uri: string) => uri.slice(0, uri.lastIndexOf("/") + 1);
+  const current = new Set(uris.filter((u) => /\/catalog\.json$/i.test(u)).map(folder));
+  return uris.filter((u) => !CATALOG_JSON.test(u) || /\/catalog\.json$/i.test(u) || !current.has(folder(u)));
+}
+
+/**
  * Expand a source entry into the files it names: parquet files, and the
  * catalog.json of a static STAC catalog. A URI that ends in a slash, or a
- * local folder, is listed; anything else is taken as one file.
+ * local folder, is listed; anything else is taken as one file, so a
+ * versioned catalog named outright is read whatever sits beside it.
  */
 export async function listSourceFiles(uri: string): Promise<string[]> {
   assertReadable(uri);
@@ -141,16 +155,18 @@ export async function listSourceFiles(uri: string): Promise<string[]> {
       }
       token = res.IsTruncated ? res.NextContinuationToken : undefined;
     } while (token);
-    return out.sort();
+    return currentCatalogs(out.sort());
   }
   const s = await stat(/*turbopackIgnore: true*/ ref.path).catch(() => null);
   if (!s) throw new NotFound(ref.uri);
   if (s.isFile()) return [ref.uri];
   const names = await readdir(/*turbopackIgnore: true*/ ref.path);
-  return names
-    .filter((n) => PARQUET.test(n) || CATALOG_JSON.test(n))
-    .sort()
-    .map((n) => `file://${join(/*turbopackIgnore: true*/ ref.path, n)}`);
+  return currentCatalogs(
+    names
+      .filter((n) => PARQUET.test(n) || CATALOG_JSON.test(n))
+      .sort()
+      .map((n) => `file://${join(/*turbopackIgnore: true*/ ref.path, n)}`),
+  );
 }
 
 /* ------------------------------------------------------------------ head */

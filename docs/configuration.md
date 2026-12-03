@@ -17,14 +17,17 @@ Each environment reads from its own variable:
 
 Each value is one or more of these, separated by commas:
 
-- **A STAC catalog**, `catalog.json` or a versioned name like `catalog-v1.json`.
-  It's followed through its `child` links to its collections, and each
-  collection's items come from linked GeoParquet or JSON files.
+- **A STAC catalog**, `catalog.json`. It's followed through its `child` links
+  to its collections, and each collection's items come from linked GeoParquet
+  or JSON files. A versioned name like `catalog-v1.json` works too; see
+  [Switching to a new catalog](#switching-to-a-new-catalog) for why
+  `catalog.json` is the better thing to point at.
 - **A single STAC Collection JSON file**, with linked items or metadata only.
 - **An S3 prefix or local folder.** Every parquet file in it is read, whether
-  it's named `.parquet`, `.geoparquet` or `.pq`, along with `catalog.json` or a
-  versioned `catalog-v1.json`. Other JSON files in the folder are only read
-  when a catalog or collection links to them.
+  it's named `.parquet`, `.geoparquet` or `.pq`, along with `catalog.json`.
+  Versioned catalogs beside a `catalog.json` are left alone; in a folder
+  with no `catalog.json`, each of them is read. Other JSON files in the
+  folder are only read when a catalog or collection links to them.
 - **A single parquet file**, on S3 or local, with any of those three extensions.
 
 There are no defaults in the code, so an environment left unset reads nothing
@@ -37,6 +40,25 @@ a task or instance role. Nothing has to name the role.
 
 Changes to source files are picked up on a timer (`STAC_REFRESH_SECONDS`,
 30 by default), with no restart.
+
+### Switching to a new catalog
+
+Point each environment at a file called `catalog.json` and leave it there.
+When a new catalog is ready, the generator writes its collections and items
+first and overwrites `catalog.json` last. The app notices on its next check
+and reads the new catalog, so nobody edits the environment or redeploys.
+
+Earlier catalogs can stay in the same folder under versioned names
+(`catalog-v1.json`, `catalog-v2.json`). The app doesn't read them while a
+`catalog.json` is there, whether the variable names the file or its folder.
+
+Naming a versioned file in the variable still works, and pins the
+environment to that file until the variable changes. That's the thing to
+avoid: every new catalog then waits on someone who can redeploy.
+
+`catalog.json` has to be a whole catalog, with its own `child` links. Its
+relative links are resolved against where it sits, so a copy of
+`catalog-v2.json` saved as `catalog.json` in the same folder reads the same.
 
 [Catalog format](catalog-format.md) says what the files behind a source have
 to look like.
