@@ -135,6 +135,43 @@ const VERSION_LINK = (l: StacLink) =>
   typeof l?.href === "string" && ["latest-version", "predecessor-version", "successor-version"].includes(l.rel);
 
 /**
+ * The catalog an environment is really on, given the one it names.
+ *
+ * A generator can keep each catalog under a versioned name and leave a
+ * small catalog.json in front that does nothing but name the current one:
+ *
+ *   catalog.json         child -> catalog-v.1.1.json
+ *   catalog-v.1.1.json   child -> basin-data/..., terrain/..., ...
+ *
+ * Read as written, that puts every collection one level down, inside a
+ * catalog that's only there because of how the files are laid out. So a
+ * starting catalog whose one child is another catalog, with no items of
+ * its own, is passed over for that child, and the pages look the way they
+ * do when the versioned file is named outright.
+ *
+ * A child that can't be read, or that isn't a Catalog, leaves the start
+ * where it was, and the walk reports it like any other broken link.
+ */
+async function currentCatalog(uri: string): Promise<string> {
+  const seen = new Set<string>();
+  for (let at = uri; ; ) {
+    seen.add(at);
+    let next: string;
+    try {
+      const doc = (await readJson<Record<string, unknown>>(at)).value;
+      const links = linksOf(doc);
+      const children = links.filter((l) => l.rel === "child");
+      if (doc?.type !== "Catalog" || children.length !== 1 || links.some((l) => l.rel === "item" || l.rel === "items")) return at;
+      next = resolveHref(children[0].href, at);
+      if (seen.has(next) || (await readJson<Record<string, unknown>>(next)).value?.type !== "Catalog") return at;
+    } catch {
+      return at;
+    }
+    at = next;
+  }
+}
+
+/**
  * Every collection and sub-catalog a catalog reaches through its child
  * links; the catalog it starts from isn't one of them. A sub-catalog is a
  * node of the tree like a collection (lib/collection-hierarchy.ts),
@@ -163,6 +200,9 @@ const VERSION_LINK = (l: StacLink) =>
  * environment: it's reviewed there. Those links are returned in
  * `elsewhere`, by the document that carries them, so the pages can offer
  * the version where it lives (lib/versions-elsewhere.ts).
+ *
+ * The walk starts at the catalog currentCatalog() finds, which is the one
+ * named unless that one only points at another.
  */
 export async function collectionsOf(
   catalogUri: string,
@@ -180,7 +220,7 @@ export async function collectionsOf(
   const missing: { href: string; error: string }[] = [];
   const seen = new Set<string>();
   const docs = new Map<string, Record<string, unknown>>();
-  const start = parseRef(catalogUri).uri;
+  const start = await currentCatalog(parseRef(catalogUri).uri);
   const walk = async (uri: string, from: string | null, asVersion = false) => {
     if (seen.has(uri)) return;
     seen.add(uri);
