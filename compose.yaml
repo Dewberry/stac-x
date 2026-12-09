@@ -35,6 +35,8 @@ services:
     environment:
       # Where the AWS SDK looks for ~/.aws.
       HOME: /home/nextjs
+      # Extra root certificates for Node to trust, from STAC_CA_CERT below.
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/stac-extra-ca.pem
     # Your own user rather than the image's, so the container can read your
     # AWS files (the SSO cache is readable only by you) and write to ./data.
     # 1000 is the first user on WSL and most Linux installs. If `id -u` says
@@ -44,3 +46,10 @@ services:
       # Local sources, promoted collections and their QC edits, kept on disk.
       - ./data:/app/data
       - ${HOME}/.aws:/home/nextjs/.aws:ro
+      # On a network that inspects TLS (many corporate ones do), requests to
+      # S3 from the container fail with "unable to get local issuer
+      # certificate", because the container doesn't know the inspector's
+      # root certificate. Export that certificate as a PEM file (Base-64
+      # .cer from Windows works as is) and set STAC_CA_CERT in .env to its
+      # path. Unset, an empty file is mounted and nothing changes.
+      - ${STAC_CA_CERT:-/dev/null}:/etc/ssl/certs/stac-extra-ca.pem:ro
