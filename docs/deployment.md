@@ -55,6 +55,14 @@ These work as written in a WSL shell and in PowerShell.
 for running a checkout locally, not for a server: it runs as your own user
 so it can read your AWS login, and it has no restart policy or memory limit.
 
+On a network that inspects TLS, the container can't reach S3 until it trusts
+the network's root certificate: collections fail to load and the log says
+`unable to get local issuer certificate`. Export that certificate as a PEM
+file and point `STAC_CA_CERT` in `.env` at it. On Windows, open "Manage
+computer certificates", find the certificate under Trusted Root Certification
+Authorities, and export it as Base-64 encoded X.509; then give the path as
+WSL sees it, like `/mnt/c/Users/you/corp-root.cer`.
+
 A few things about the container's files:
 
 - Local sources live at `/app/data` and are lost when the container stops.
