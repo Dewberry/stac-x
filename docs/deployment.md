@@ -50,6 +50,11 @@ docker run --rm -p 3000:3000 --env-file .env -v "${PWD}/data:/app/data" stac-x
 
 These work as written in a WSL shell and in PowerShell.
 
+`compose.yaml` in the repo does the build and the run in one step
+(`docker compose up --build`), with `data` and your `~/.aws` mounted. It's
+for running a checkout locally, not for a server: it runs as your own user
+so it can read your AWS login, and it has no restart policy or memory limit.
+
 A few things about the container's files:
 
 - Local sources live at `/app/data` and are lost when the container stops.
