@@ -84,7 +84,19 @@ the workflows in `.github/workflows`.
 
 ## Docker
 
-Every merge to `main` publishes an image. To run it:
+To run this checkout in Docker without installing Node, build and start it
+with Compose:
+
+```bash
+docker compose up --build
+```
+
+It reads `.env` (and `.env.local`) like the dev server does and answers at
+http://localhost:3000. For S3 sources, set `AWS_PROFILE` in `.env` and run
+`aws sso login --profile <profile>` first: your `~/.aws` is mounted into the
+container. `compose.yaml` says what else it mounts and why.
+
+Every merge to `main` also publishes an image. To run it:
 
 ```bash
 docker run --rm -p 3000:3000 --env-file .env ghcr.io/dewberry/stac-x:latest

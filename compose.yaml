@@ -1,0 +1,46 @@
+# Runs stac-x locally from this checkout: `docker compose up --build`, then
+# open http://localhost:3000. It's a production build of the code here, for
+# checking how a catalog looks without installing Node. For working on the
+# code, `npm run dev` is quicker: it has hot reload and no image to build.
+#
+# Settings come from .env, then .env.local, the same files `npm run dev`
+# reads (.env.example explains them). Sources on S3 need AWS credentials:
+# your ~/.aws is mounted read-only, so set AWS_PROFILE in .env and run
+# `aws sso login --profile <profile>` before starting.
+#
+# The server Production runs on has its own compose file. This one isn't it.
+
+services:
+  stac-x:
+    build:
+      context: .
+      # Baked in at build time. Compose takes each from .env when it's set
+      # there and leaves it out when it isn't, so the app's defaults apply
+      # (an empty NEXT_PUBLIC_MAP_TERRAIN would turn relief off). Setting
+      # NEXT_PUBLIC_BASE_PATH=/stac serves the app at /stac, as Production
+      # does. Unset, it answers at the root.
+      args:
+        - NEXT_PUBLIC_BASE_PATH
+        - NEXT_PUBLIC_MAP_STYLE_LIGHT
+        - NEXT_PUBLIC_MAP_STYLE_DARK
+        - NEXT_PUBLIC_MAP_TERRAIN
+    image: stac-x:local
+    ports:
+      - "${STAC_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
+    environment:
+      # Where the AWS SDK looks for ~/.aws.
+      HOME: /home/nextjs
+    # Your own user rather than the image's, so the container can read your
+    # AWS files (the SSO cache is readable only by you) and write to ./data.
+    # 1000 is the first user on WSL and most Linux installs. If `id -u` says
+    # otherwise, set STAC_UID and STAC_GID in .env.
+    user: "${STAC_UID:-1000}:${STAC_GID:-1000}"
+    volumes:
+      # Local sources, promoted collections and their QC edits, kept on disk.
+      - ./data:/app/data
+      - ${HOME}/.aws:/home/nextjs/.aws:ro
